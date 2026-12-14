@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Scrub - share the text, not the personal data</title>
+<style>
+  :root {
+    --bg: #0a0e13; --panel: #121a23; --panel2: #16202b; --border: #24303d;
+    --text: #e7eef6; --dim: #8b9aa9; --accent: #ffd166; --accent2: #7cc4ff;
+    --ok: #6ee7a8; --bad: #ff6b6b; --radius: 14px;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: radial-gradient(1100px 500px at 85% -10%, #1b2733 0%, var(--bg) 55%);
+    color: var(--text); min-height: 100vh;
+    font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    line-height: 1.45;
+  }
+  header { display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
+           padding: 18px 26px 14px; border-bottom: 1px solid var(--border); }
+  .logo { font-size: 24px; font-weight: 800; letter-spacing: -0.5px; }
+  .logo span { color: var(--accent); }
+  .tag { color: var(--dim); font-size: 14px; }
+  .pill { margin-left: auto; background: var(--panel); border: 1px solid var(--border);
+          border-radius: 999px; padding: 6px 12px; font-size: 13px; color: var(--dim); }
+  .pill b { color: var(--text); }
+  main { display: grid; grid-template-columns: 1fr 1fr; gap: 18px;
+         padding: 20px 26px 10px; max-width: 1240px; margin: 0 auto; }
+  @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+  .card { background: var(--panel); border: 1px solid var(--border);
+          border-radius: var(--radius); padding: 16px; }
+  h2 { margin: 0 0 10px; font-size: 15px; }
+  textarea {
+    width: 100%; height: 260px; resize: vertical; padding: 12px 14px;
+    background: var(--bg); color: var(--text); border: 1px solid var(--border);
+    border-radius: 10px; font-family: ui-monospace, "SF Mono", Menlo, monospace;
+    font-size: 13px; line-height: 1.55;
+  }
+  button { font: inherit; cursor: pointer; border-radius: 10px; border: none; }
+  .btn-primary { width: 100%; margin-top: 10px; padding: 11px 16px; font-weight: 700;
+                 background: var(--accent); color: #241a02; }
+  .btn-ghost { width: 100%; margin-top: 8px; padding: 9px 14px; font-size: 13.5px;
+               background: transparent; color: var(--accent2); border: 1px solid var(--border); }
+  .out { background: var(--bg); border: 1px solid var(--border); border-radius: 10px;
+         padding: 12px 14px; min-height: 260px; max-height: 260px; overflow: auto;
+         font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 13px;
+         white-space: pre-wrap; word-break: break-word; }
+  .tok { color: var(--accent); background: rgba(255,209,102,0.1);
+         border: 1px solid rgba(255,209,102,0.35); border-radius: 6px; padding: 0 5px; }
+  .chips { display: flex; gap: 8px; flex-wrap: wrap; margin: 14px 0 6px; }
+  .chip { font-size: 12.5px; color: var(--dim); border: 1px solid var(--border);
+          border-radius: 999px; padding: 4px 10px; }
+  .chip b { color: var(--text); }
+  .findings { max-width: 1240px; margin: 0 auto; padding: 0 26px 26px; }
+  table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+  th { text-align: left; color: var(--dim); font-size: 11.5px; text-transform: uppercase;
+       letter-spacing: 0.5px; padding: 8px; border-bottom: 1px solid var(--border); }
+  td { padding: 8px; border-bottom: 1px solid var(--border); vertical-align: top; }
+  tr:last-child td { border-bottom: none; }
+  .type { color: var(--accent2); font-family: ui-monospace, monospace; font-size: 12.5px; }
+  .prev { font-family: ui-monospace, monospace; color: var(--text); }
+  .reason { color: var(--dim); font-size: 12.5px; }
+  .empty { color: var(--dim); font-size: 14px; padding: 18px 4px; }
+  footer { color: var(--dim); font-size: 12px; text-align: center; padding: 6px 0 24px; }
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">Scrub<span>.</span></div>
+  <div class="tag">share the text, not the personal data</div>
+  <div class="pill">hidden <b id="pill-total">0</b> items</div>
+</header>
+
+<main>
+  <section class="card">
+    <h2>Text you are about to share</h2>
+    <textarea id="input" placeholder="Paste a log, an error report, a chat export, a config file..."></textarea>
+    <button class="btn-primary" id="btn-scan">Find personal data</button>
+    <button class="btn-ghost" id="btn-sample">Load sample text</button>
+    <button class="btn-ghost" id="btn-clear">Clear</button>
+  </section>
+  <section class="card">
+    <h2>Clean version</h2>
+    <div class="out" id="output"><span class="empty">Nothing scanned yet.</span></div>
+    <button class="btn-primary" id="btn-copy" style="background:var(--ok);color:#04210f">Copy clean text</button>
+    <div class="chips" id="chips"></div>
+  </section>
+</main>
+
+<section class="findings">
+  <div class="card">
+    <h2>What was found, and why</h2>
+    <div id="findings"><div class="empty">Run a scan to see each hit, its type and the reason it matched.</div></div>
+  </div>
+</section>
+<footer>Runs entirely in your browser. Nothing is uploaded, there is no server, and no text leaves this page.</footer>
+
+<script src="core/detectors.js"></script>
+<script src="core/scrub.js"></script>
+<script>
+(function () {
+  "use strict";
+  var Scrub = window.ScrubCore;
+
+  var SAMPLE = "Ticket 4417 - customer cannot log in.\n"
+    + "Contact: rahul.k@example.com, phone +91 98765 43210.\n"
+    + "Payment failed on card 4111 1111 1111 1111, retried once.\n"
+    + "App server 10.0.4.19 returned 500 at 2026-12-14 09:12 UTC.\n"
+    + "Deploy key AKIAIOSFODNN7EXAMPLE was rotated after the incident.\n"
+    + "Customer ID on file: 2345 6789 0124.\n";
+
+  var last = { redacted: "", rows: [] };
+
+  function esc(s) {
+    return String(s).replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  }
+
+  function highlight(redacted) {
+    return esc(redacted).replace(/\[[A-Z0-9]+_\d+\]/g, function (m) {
+      return '<span class="tok">' + m + "</span>";
+    });
+  }
+
+  function scan() {
+    var text = document.getElementById("input").value;
+    var result = Scrub.scan(text);
+    last = result;
+
+    document.getElementById("pill-total").textContent = result.total;
+    var out = document.getElementById("output");
+    out.innerHTML = result.total === 0
+      ? (text.trim() ? '<span class="empty">No personal data found. The text is unchanged.</span>'
+                     : '<span class="empty">Nothing scanned yet.</span>')
+      : highlight(result.redacted);
+
+    var chips = Object.keys(result.counts).map(function (k) {
+      return '<span class="chip"><b>' + result.counts[k] + "</b> " + esc(k) + "</span>";
+    }).join("");
+    document.getElementById("chips").innerHTML = chips;
+
+    var rows = result.rows.map(function (r) {
+      return "<tr><td><span class='type'>" + esc(r.type) + "</span></td>"
+        + "<td><span class='prev'>" + esc(r.preview) + "</span></td>"
+        + "<td><span class='tok'>" + esc(r.token) + "</span></td>"
+        + "<td class='reason'>" + esc(r.reason) + "</td></tr>";
+    }).join("");
+    document.getElementById("findings").innerHTML = result.total === 0
+      ? '<div class="empty">No hits. Nothing to explain.</div>'
+      : "<table><thead><tr><th>type</th><th>hidden value</th><th>token</th><th>why it matched</th></tr></thead><tbody>"
+        + rows + "</tbody></table>";
+  }
+
+  document.getElementById("btn-scan").addEventListener("click", scan);
+  document.getElementById("btn-sample").addEventListener("click", function () {
+    document.getElementById("input").value = SAMPLE;
+    scan();
+  });
+  document.getElementById("btn-clear").addEventListener("click", function () {
+    document.getElementById("input").value = "";
+    scan();
+  });
+  document.getElementById("btn-copy").addEventListener("click", function () {
+    if (!last.redacted) return;
+    if (navigator.clipboard) navigator.clipboard.writeText(last.redacted);
+    var b = document.getElementById("btn-copy");
+    var old = b.textContent;
+    b.textContent = "Copied";
+    setTimeout(function () { b.textContent = old; }, 1200);
+  });
+
+  scan();
+}());
+</script>
+</body>
+</html>
